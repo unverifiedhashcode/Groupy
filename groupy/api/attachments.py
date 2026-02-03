@@ -1,6 +1,6 @@
 from . import base
 from groupy import utils
-
+import inspect
 
 # use a class registry to enable factory creation of attachment objects
 class AttachmentMeta(type):
@@ -33,15 +33,27 @@ class Attachment(base.Resource, metaclass=AttachmentMeta):
 
     @classmethod
     def from_data(cls, type, **data):
-        """Create an attachment from data.
+        """Create an attachment from data. 
+        Filters any new attributes that GroupMe adds to the messages.
 
         :param str type: attachment type
         :param kwargs data: additional attachment data
         :return: an attachment subclass object
         :rtype: `~groupy.api.attachments.Attachment`
         """
+        
         try:
-            return cls._types[type](**data)
+            #Filter new parameters that GM mnay have added that aren't accounted for in current code
+            subclass = cls._types[type]
+            sig = inspect.signature(subclass.__init__)
+            valid_params = sig.parameters.keys()
+
+            filtered_data = {}
+            for key, value in data.items():
+                if key in valid_params:
+                    filtered_data[key] = value
+
+            return subclass(**filtered_data)
         except KeyError:
             return cls(type=type, **data)
         except TypeError as e:
